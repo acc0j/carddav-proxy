@@ -2,11 +2,11 @@
 
 REGISTRY="registry.acacia0.com"
 REPOSITORY="carddav-proxy"
-TAG="1"
+TAG="2"
 
 IMAGE="${REGISTRY}/${REPOSITORY}:${TAG}"
 
-docker build --pull --tag="${IMAGE}" .
+docker build --pull --platform=linux/amd64 --tag="${IMAGE}" .
 docker push "${IMAGE}"
 
 docker tag "${IMAGE}" "vojeroen/${REPOSITORY}:${TAG}"

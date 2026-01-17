@@ -1,4 +1,4 @@
-FROM registry.acacia0.com/base-python:1.0-3.10
+FROM registry.acacia0.com/base-python:1.0-3.14
 LABEL authors="jeroen@acacia0.com"
 
 #RUN apt-get update &&\

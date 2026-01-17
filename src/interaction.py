@@ -23,6 +23,10 @@ def proxy_to_upstream(method, route, content, headers, cookies):
     logger.debug(f"upstream request headers: {headers}")
     logger.debug(f"upstream request cookies: {cookies}")
 
+    if UPSTREAM_SERVER is None:
+        logger.error("UPSTREAM_SERVER is not set")
+        raise Exception("UPSTREAM_SERVER is not set")
+
     headers = {
         k: v for k, v in headers.items() if k.lower() not in STRIP_HEADERS_TO_UPSTREAM
     }
