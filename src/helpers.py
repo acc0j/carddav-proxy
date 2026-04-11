@@ -26,10 +26,10 @@ def process_authorization_header():
 
     try:
         authorization_header = request.headers["authorization"]
-        authorization_type, credentials = authorization_header.split(" ")
+        authorization_type, credentials = authorization_header.split(" ", 1)
         if authorization_type.lower() != "basic":
             return "", "", upstream_request_headers
-        username, password = b64decode(credentials).decode().split(":")
+        username, password = b64decode(credentials).decode().split(":", 1)
         logger.debug(f"received username from client: {username}")
     except (KeyError, ValueError):
         return "", "", upstream_request_headers

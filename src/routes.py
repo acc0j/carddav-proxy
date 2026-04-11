@@ -54,7 +54,9 @@ def address_book_listing(path_username):
     if addressbook:
         accepted_href = (route, f"{route}{addressbook}/")
 
-        xml_response = etree.fromstring(upstream_response.content)
+        parser = etree.XMLParser(resolve_entities=False)
+        xml_response = etree.fromstring(upstream_response.content, parser=parser)
+        nodes_to_remove = []
         for response_node in xml_response:
             href_nodes = response_node.xpath("d:href", namespaces=xml_response.nsmap)
             if len(href_nodes) != 1:
@@ -67,7 +69,9 @@ def address_book_listing(path_username):
                 )
             href_node = href_nodes[0]
             if href_node.text not in accepted_href:
-                xml_response.remove(response_node)
+                nodes_to_remove.append(response_node)
+        for node in nodes_to_remove:
+            xml_response.remove(node)
 
         downstream_response_content = etree.tostring(
             xml_response, encoding=str
