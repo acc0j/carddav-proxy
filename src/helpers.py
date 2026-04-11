@@ -31,7 +31,7 @@ def process_authorization_header():
             return "", "", upstream_request_headers
         username, password = b64decode(credentials).decode().split(":", 1)
         logger.debug(f"received username from client: {username}")
-    except (KeyError, ValueError):
+    except (KeyError, ValueError, UnicodeDecodeError):
         return "", "", upstream_request_headers
 
     username, addressbook = split_username(username)

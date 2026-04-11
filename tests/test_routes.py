@@ -1,5 +1,6 @@
 from base64 import b64decode
 
+import requests
 import responses
 
 from conftest import make_basic_auth_header
@@ -137,6 +138,66 @@ class TestAddressBookListing:
         assert mock_upstream.calls[0].request.url == \
             "https://upstream.example.com/remote.php/dav/addressbooks/users/alice/"
 
+    def test_malformed_xml_falls_back_to_raw_response(self, client, mock_upstream):
+        mock_upstream.add(
+            "PROPFIND",
+            "https://upstream.example.com/remote.php/dav/addressbooks/users/alice/",
+            body=b"<not valid xml",
+            status=207,
+            content_type="application/xml",
+        )
+        resp = client.open(
+            "/remote.php/dav/addressbooks/users/alice/",
+            method="PROPFIND",
+            headers=make_basic_auth_header("alice#contacts", "pass"),
+        )
+        assert resp.status_code == 207
+        assert resp.data == b"<not valid xml"
+
+    def test_non_xml_response_falls_back_to_raw(self, client, mock_upstream):
+        mock_upstream.add(
+            "PROPFIND",
+            "https://upstream.example.com/remote.php/dav/addressbooks/users/alice/",
+            body=b"<html>Unauthorized</html>",
+            status=401,
+            content_type="text/html",
+        )
+        resp = client.open(
+            "/remote.php/dav/addressbooks/users/alice/",
+            method="PROPFIND",
+            headers=make_basic_auth_header("alice#contacts", "pass"),
+        )
+        assert resp.status_code == 401
+        assert b"Unauthorized" in resp.data
+
+    def test_empty_response_falls_back_to_raw(self, client, mock_upstream):
+        mock_upstream.add(
+            "PROPFIND",
+            "https://upstream.example.com/remote.php/dav/addressbooks/users/alice/",
+            body=b"",
+            status=207,
+            content_type="application/xml",
+        )
+        resp = client.open(
+            "/remote.php/dav/addressbooks/users/alice/",
+            method="PROPFIND",
+            headers=make_basic_auth_header("alice#contacts", "pass"),
+        )
+        assert resp.status_code == 207
+
+    def test_upstream_connection_failure_returns_502(self, client, mock_upstream):
+        mock_upstream.add(
+            "PROPFIND",
+            "https://upstream.example.com/remote.php/dav/addressbooks/users/alice/",
+            body=requests.ConnectionError("Connection refused"),
+        )
+        resp = client.open(
+            "/remote.php/dav/addressbooks/users/alice/",
+            method="PROPFIND",
+            headers=make_basic_auth_header("alice#contacts", "pass"),
+        )
+        assert resp.status_code == 502
+
 
 class TestMainRoute:
     def test_get_passthrough(self, client, mock_upstream):
@@ -181,6 +242,18 @@ class TestMainRoute:
             headers=make_basic_auth_header("alice", "pass"),
         )
         assert resp.status_code == 500
+
+    def test_upstream_connection_failure_returns_502(self, client, mock_upstream):
+        mock_upstream.add(
+            responses.GET,
+            "https://upstream.example.com/test",
+            body=requests.ConnectionError("Connection refused"),
+        )
+        resp = client.get(
+            "/test",
+            headers=make_basic_auth_header("alice", "pass"),
+        )
+        assert resp.status_code == 502
 
     def test_webdav_method_passthrough(self, client, mock_upstream):
         mock_upstream.add(

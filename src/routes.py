@@ -8,7 +8,7 @@ from helpers import (
     log_downstream_request,
     process_authorization_header,
 )
-from interaction import make_downstream_response, proxy_to_upstream
+from interaction import UpstreamError, make_downstream_response, proxy_to_upstream
 
 logger = logging.getLogger(__name__)
 
@@ -54,28 +54,34 @@ def address_book_listing(path_username):
     if addressbook:
         accepted_href = (route, f"{route}{addressbook}/")
 
-        parser = etree.XMLParser(resolve_entities=False)
-        xml_response = etree.fromstring(upstream_response.content, parser=parser)
-        nodes_to_remove = []
-        for response_node in xml_response:
-            href_nodes = response_node.xpath("d:href", namespaces=xml_response.nsmap)
-            if len(href_nodes) != 1:
-                return make_downstream_response(
-                    content=upstream_response.content,
-                    status_code=upstream_response.status_code,
-                    headers=upstream_response.headers,
-                    cookies=upstream_response.cookies,
-                    addressbook=addressbook,
+        try:
+            parser = etree.XMLParser(resolve_entities=False)
+            xml_response = etree.fromstring(upstream_response.content, parser=parser)
+            nodes_to_remove = []
+            for response_node in xml_response:
+                href_nodes = response_node.xpath(
+                    "d:href", namespaces=xml_response.nsmap
                 )
-            href_node = href_nodes[0]
-            if href_node.text not in accepted_href:
-                nodes_to_remove.append(response_node)
-        for node in nodes_to_remove:
-            xml_response.remove(node)
+                if len(href_nodes) != 1:
+                    return make_downstream_response(
+                        content=upstream_response.content,
+                        status_code=upstream_response.status_code,
+                        headers=upstream_response.headers,
+                        cookies=upstream_response.cookies,
+                        addressbook=addressbook,
+                    )
+                href_node = href_nodes[0]
+                if href_node.text not in accepted_href:
+                    nodes_to_remove.append(response_node)
+            for node in nodes_to_remove:
+                xml_response.remove(node)
 
-        downstream_response_content = etree.tostring(
-            xml_response, encoding=str
-        ).encode()
+            downstream_response_content = etree.tostring(
+                xml_response, encoding=str
+            ).encode()
+        except (etree.XMLSyntaxError, ValueError) as e:
+            logger.warning(f"failed to parse XML response for filtering: {e}")
+            downstream_response_content = upstream_response.content
     else:
         downstream_response_content = upstream_response.content
 
@@ -111,6 +117,12 @@ def main(route=""):
         headers=upstream_response.headers,
         cookies=upstream_response.cookies,
     )
+
+
+@app.errorhandler(UpstreamError)
+def handle_upstream_error(error):
+    logger.error(f"upstream error: {error}")
+    return "Bad Gateway", 502
 
 
 def setup_routes():

@@ -16,6 +16,7 @@ def make_basic_auth_header(username, password):
 def mock_settings(monkeypatch):
     monkeypatch.setattr(interaction, "UPSTREAM_SERVER", "https://upstream.example.com")
     monkeypatch.setattr(interaction, "THIS_SERVER", "https://proxy.example.com")
+    monkeypatch.setattr(interaction, "UPSTREAM_TIMEOUT", (5, 30))
 
 
 @pytest.fixture

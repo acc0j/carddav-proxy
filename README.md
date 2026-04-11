@@ -28,6 +28,8 @@ the following environment variables:
   credentials will be logged.**
 * `THIS_SERVER`: domain of the CardDAV-Proxy, e.g. "https://nextcloud-dav.yourdomain.com".
 * `UPSTREAM_SERVER`: domain of the CardDAV server, e.g. "https://nextcloud.yourdomain.com".
+* `UPSTREAM_CONNECT_TIMEOUT`: timeout in seconds for connecting to the upstream server, "5" by default.
+* `UPSTREAM_READ_TIMEOUT`: timeout in seconds for reading the upstream response, "30" by default.
 
 A very basic server section for nginx looks like this, this should be extended with at least some SSL configuration and
 security headers.

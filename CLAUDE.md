@@ -35,6 +35,8 @@ UPSTREAM_SERVER=https://nextcloud.example.com THIS_SERVER=https://proxy.example.
 - `UPSTREAM_SERVER` — Nextcloud server URL (required)
 - `THIS_SERVER` — This proxy's public URL (used for Location header rewriting)
 - `LOG_LEVEL` — Python log level, default `INFO` (DEBUG logs credentials)
+- `UPSTREAM_CONNECT_TIMEOUT` — Timeout in seconds for connecting to upstream, default `5`
+- `UPSTREAM_READ_TIMEOUT` — Timeout in seconds for reading upstream response, default `30`
 
 ## Dependencies
 

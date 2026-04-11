@@ -1,10 +1,13 @@
 import gzip
+from unittest.mock import patch
 
+import pytest
+import requests
 import responses
 from requests.cookies import RequestsCookieJar
 
 from app import app
-from interaction import proxy_to_upstream, make_downstream_response
+from interaction import UpstreamError, proxy_to_upstream, make_downstream_response
 
 
 class TestProxyToUpstream:
@@ -29,6 +32,27 @@ class TestProxyToUpstream:
             resp = proxy_to_upstream("PROPFIND", "/dav", b"request-body", {}, {})
             assert mock_upstream.calls[0].request.method == "PROPFIND"
             assert mock_upstream.calls[0].request.body == b"request-body"
+
+
+    def test_raises_upstream_error_on_connection_failure(self, mock_upstream):
+        mock_upstream.add(
+            responses.GET,
+            "https://upstream.example.com/test",
+            body=requests.ConnectionError("Connection refused"),
+        )
+        with app.test_request_context():
+            with pytest.raises(UpstreamError):
+                proxy_to_upstream("GET", "/test", b"", {}, {})
+
+    def test_raises_upstream_error_on_timeout(self, mock_upstream):
+        mock_upstream.add(
+            responses.GET,
+            "https://upstream.example.com/test",
+            body=requests.Timeout("Read timed out"),
+        )
+        with app.test_request_context():
+            with pytest.raises(UpstreamError):
+                proxy_to_upstream("GET", "/test", b"", {}, {})
 
 
 class TestMakeDownstreamResponse:
