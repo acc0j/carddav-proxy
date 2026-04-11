@@ -5,10 +5,10 @@ LABEL authors="jeroen@acacia0.com"
 #    apt-get install -y postgresql-common libpq-dev gcc &&\
 #    rm -rf /var/lib/apt/lists/* /var/cache/apt/*
 
-COPY build/requirements.txt /install/requirements.txt
+COPY container/requirements.txt /install/requirements.txt
 RUN pip install -r /install/requirements.txt
 
-COPY build/init.sh /init.sh
+COPY container/init.sh /init.sh
 
 USER acacia0
 

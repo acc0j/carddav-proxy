@@ -2,7 +2,7 @@
 
 REGISTRY="registry.acacia0.com"
 REPOSITORY="carddav-proxy"
-TAG="2"
+TAG="3"
 
 IMAGE="${REGISTRY}/${REPOSITORY}:${TAG}"
 
