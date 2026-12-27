@@ -40,4 +40,4 @@ UPSTREAM_SERVER=https://nextcloud.example.com THIS_SERVER=https://proxy.example.
 
 ## Dependencies
 
-Flask, requests, lxml, gunicorn. Pinned in `build/requirements.txt`.
+Flask, requests, lxml, gunicorn. Pinned in `container/requirements.txt`.
