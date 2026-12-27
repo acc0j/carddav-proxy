@@ -1,6 +1,5 @@
 import gzip
 import logging
-from urllib.parse import urljoin
 
 import requests
 from requests.utils import dict_from_cookiejar
@@ -39,7 +38,7 @@ def proxy_to_upstream(method, route, content, headers, cookies):
     try:
         upstream_response = requests.request(
             method=method,
-            url=urljoin(UPSTREAM_SERVER, route),
+            url=f"{UPSTREAM_SERVER.rstrip('/')}/{route.lstrip('/')}",
             data=content,
             headers=headers,
             cookies=cookies,

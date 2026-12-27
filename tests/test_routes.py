@@ -1,5 +1,7 @@
+import re
 from base64 import b64decode
 
+import pytest
 import requests
 import responses
 
@@ -268,3 +270,18 @@ class TestMainRoute:
             headers=make_basic_auth_header("alice", "pass"),
         )
         assert resp.status_code == 207
+
+    @pytest.mark.parametrize(
+        "path", ["/http://evil.example/x", "/https:%2F%2Fevil.example/x"]
+    )
+    def test_absolute_url_in_path_stays_on_upstream(self, client, mock_upstream, path):
+        mock_upstream.add(
+            responses.GET,
+            re.compile(r"https?://.*"),
+            body=b"ok",
+            status=200,
+        )
+        client.get(path, headers=make_basic_auth_header("alice", "pass"))
+        assert mock_upstream.calls[0].request.url.startswith(
+            "https://upstream.example.com/"
+        )
