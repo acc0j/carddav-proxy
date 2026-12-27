@@ -8,7 +8,12 @@ from helpers import (
     log_downstream_request,
     process_authorization_header,
 )
-from interaction import UpstreamError, make_downstream_response, proxy_to_upstream
+from interaction import (
+    UpstreamError,
+    get_set_cookie_headers,
+    make_downstream_response,
+    proxy_to_upstream,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -67,7 +72,7 @@ def address_book_listing(path_username):
                         content=upstream_response.content,
                         status_code=upstream_response.status_code,
                         headers=upstream_response.headers,
-                        cookies=upstream_response.cookies,
+                        set_cookie_headers=get_set_cookie_headers(upstream_response),
                         addressbook=addressbook,
                     )
                 href_node = href_nodes[0]
@@ -89,7 +94,7 @@ def address_book_listing(path_username):
         content=downstream_response_content,
         status_code=upstream_response.status_code,
         headers=upstream_response.headers,
-        cookies=upstream_response.cookies,
+        set_cookie_headers=get_set_cookie_headers(upstream_response),
         addressbook=addressbook,
     )
 
@@ -115,7 +120,7 @@ def main(route=""):
         content=upstream_response.content,
         status_code=upstream_response.status_code,
         headers=upstream_response.headers,
-        cookies=upstream_response.cookies,
+        set_cookie_headers=get_set_cookie_headers(upstream_response),
     )
 
 

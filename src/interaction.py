@@ -1,9 +1,9 @@
 import gzip
 import logging
+from urllib.parse import quote, unquote, urlsplit
 
 import requests
-from requests.utils import dict_from_cookiejar
-from flask import request, make_response
+from flask import abort, request, make_response
 
 from settings import (
     UPSTREAM_SERVER,
@@ -20,6 +20,16 @@ class UpstreamError(Exception):
     pass
 
 
+def is_carddav_path(path):
+    """Expects a decoded path."""
+    if {".", ".."} & set(path.replace("\\", "/").split("/")):
+        return False
+    path = path.rstrip("/") + "/"
+    return path in ("/.well-known/carddav/", "/remote.php/dav/") or path.startswith(
+        ("/remote.php/dav/addressbooks/", "/remote.php/dav/principals/")
+    )
+
+
 def proxy_to_upstream(method, route, content, headers, cookies):
     logger.debug(f"upstream request method: {method}")
     logger.debug(f"upstream request route: {route}")
@@ -31,6 +41,13 @@ def proxy_to_upstream(method, route, content, headers, cookies):
         logger.error("UPSTREAM_SERVER is not set")
         raise Exception("UPSTREAM_SERVER is not set")
 
+    path = f"/{route.lstrip('/')}"
+    destination = request.headers.get("destination")  # target of COPY and MOVE
+    if not is_carddav_path(path) or (
+        destination and not is_carddav_path(unquote(urlsplit(destination).path))
+    ):
+        abort(404)
+
     headers = {
         k: v for k, v in headers.items() if k.lower() not in STRIP_HEADERS_TO_UPSTREAM
     }
@@ -38,7 +55,8 @@ def proxy_to_upstream(method, route, content, headers, cookies):
     try:
         upstream_response = requests.request(
             method=method,
-            url=f"{UPSTREAM_SERVER.rstrip('/')}/{route.lstrip('/')}",
+            # quote, so that upstream decodes exactly the path that was checked
+            url=UPSTREAM_SERVER.rstrip("/") + quote(path, safe="/!$&'()*+,;=:@"),
             data=content,
             headers=headers,
             cookies=cookies,
@@ -57,11 +75,18 @@ def proxy_to_upstream(method, route, content, headers, cookies):
     return upstream_response
 
 
-def make_downstream_response(content, status_code, headers, cookies, addressbook=None):
+def get_set_cookie_headers(upstream_response):
+    # upstream_response.headers joins multiple Set-Cookie headers into an invalid one
+    return upstream_response.raw.headers.getlist("set-cookie")
+
+
+def make_downstream_response(
+    content, status_code, headers, set_cookie_headers, addressbook=None
+):
     logger.debug(f"downstream response status code: {status_code}")
     logger.debug(f"downstream response content: {content}")
     logger.debug(f"downstream response headers: {headers}")
-    logger.debug(f"downstream response cookies: {cookies}")
+    logger.debug(f"downstream response cookies: {set_cookie_headers}")
     logger.debug(f"downstream response set addressbook cookie: {addressbook}")
 
     try:
@@ -90,10 +115,16 @@ def make_downstream_response(content, status_code, headers, cookies, addressbook
         )
     )
 
-    for k, v in dict_from_cookiejar(cookies).items():
-        response.set_cookie(k, v)
+    for set_cookie_header in set_cookie_headers:
+        response.headers.add("set-cookie", set_cookie_header)
 
     if addressbook:
-        response.set_cookie("carddav_proxy_addressbook", addressbook)
+        response.set_cookie(
+            "carddav_proxy_addressbook",
+            addressbook,
+            secure=(THIS_SERVER or "").startswith("https://"),
+            httponly=True,
+            samesite="Lax",
+        )
 
     return response

@@ -205,12 +205,12 @@ class TestMainRoute:
     def test_get_passthrough(self, client, mock_upstream):
         mock_upstream.add(
             responses.GET,
-            "https://upstream.example.com/some/path",
+            "https://upstream.example.com/remote.php/dav/addressbooks/some/path",
             body=b"upstream body",
             status=200,
         )
         resp = client.get(
-            "/some/path",
+            "/remote.php/dav/addressbooks/some/path",
             headers=make_basic_auth_header("alice", "pass"),
         )
         assert resp.status_code == 200
@@ -219,12 +219,12 @@ class TestMainRoute:
     def test_auth_header_rewritten(self, client, mock_upstream):
         mock_upstream.add(
             responses.GET,
-            "https://upstream.example.com/test",
+            "https://upstream.example.com/remote.php/dav/addressbooks/test",
             body=b"ok",
             status=200,
         )
         resp = client.get(
-            "/test",
+            "/remote.php/dav/addressbooks/test",
             headers=make_basic_auth_header("alice#book", "pass"),
         )
         # Verify the upstream request had the addressbook stripped
@@ -235,12 +235,12 @@ class TestMainRoute:
     def test_upstream_error_passthrough(self, client, mock_upstream):
         mock_upstream.add(
             responses.GET,
-            "https://upstream.example.com/failing",
+            "https://upstream.example.com/remote.php/dav/addressbooks/failing",
             body=b"Internal Server Error",
             status=500,
         )
         resp = client.get(
-            "/failing",
+            "/remote.php/dav/addressbooks/failing",
             headers=make_basic_auth_header("alice", "pass"),
         )
         assert resp.status_code == 500
@@ -248,11 +248,11 @@ class TestMainRoute:
     def test_upstream_connection_failure_returns_502(self, client, mock_upstream):
         mock_upstream.add(
             responses.GET,
-            "https://upstream.example.com/test",
+            "https://upstream.example.com/remote.php/dav/addressbooks/test",
             body=requests.ConnectionError("Connection refused"),
         )
         resp = client.get(
-            "/test",
+            "/remote.php/dav/addressbooks/test",
             headers=make_basic_auth_header("alice", "pass"),
         )
         assert resp.status_code == 502
@@ -260,28 +260,84 @@ class TestMainRoute:
     def test_webdav_method_passthrough(self, client, mock_upstream):
         mock_upstream.add(
             "REPORT",
-            "https://upstream.example.com/dav/report",
+            "https://upstream.example.com/remote.php/dav/addressbooks/dav/report",
             body=b"<report/>",
             status=207,
         )
         resp = client.open(
-            "/dav/report",
+            "/remote.php/dav/addressbooks/dav/report",
             method="REPORT",
             headers=make_basic_auth_header("alice", "pass"),
         )
         assert resp.status_code == 207
 
     @pytest.mark.parametrize(
-        "path", ["/http://evil.example/x", "/https:%2F%2Fevil.example/x"]
+        "path",
+        [
+            "/",
+            "/login",
+            "/http://evil.example/x",
+            "/https:%2F%2Fevil.example/x",
+            "/remote.php/dav/files/alice/",
+            "/remote.php/dav/addressbooksX/",
+            "/remote.php/dav/addressbooks/../files/alice/",
+            "/remote.php/dav/addressbooks/%2e%2e/files/alice/",
+            "/remote.php/dav/addressbooks/..%2Ffiles/alice/",
+            "/remote.php/dav/addressbooks/..%5Cfiles/alice/",
+        ],
     )
-    def test_absolute_url_in_path_stays_on_upstream(self, client, mock_upstream, path):
-        mock_upstream.add(
-            responses.GET,
-            re.compile(r"https?://.*"),
-            body=b"ok",
-            status=200,
+    def test_non_carddav_path_is_not_forwarded(self, client, mock_upstream, path):
+        resp = client.get(path, headers=make_basic_auth_header("alice", "pass"))
+        assert resp.status_code == 404
+        assert len(mock_upstream.calls) == 0
+
+    def test_username_cannot_escape_carddav_paths(self, client, mock_upstream):
+        resp = client.open(
+            "/remote.php/dav/addressbooks/users/alice/",
+            method="PROPFIND",
+            headers=make_basic_auth_header("../../files/alice", "pass"),
         )
-        client.get(path, headers=make_basic_auth_header("alice", "pass"))
-        assert mock_upstream.calls[0].request.url.startswith(
-            "https://upstream.example.com/"
+        assert resp.status_code == 404
+        assert len(mock_upstream.calls) == 0
+
+    def test_destination_cannot_escape_carddav_paths(self, client, mock_upstream):
+        resp = client.open(
+            "/remote.php/dav/addressbooks/users/alice/work/a.vcf",
+            method="COPY",
+            headers={"Destination": "https://proxy.example.com/remote.php/dav/files/a"},
         )
+        assert resp.status_code == 404
+        assert len(mock_upstream.calls) == 0
+
+    @pytest.mark.parametrize(
+        "path",
+        [
+            "/.well-known/carddav",
+            "/remote.php/dav/",
+            "/remote.php/dav/principals/users/alice/",
+            "/remote.php/dav/addressbooks/users/alice/work/a%3Fb%20%252e%252e.vcf",
+        ],
+    )
+    def test_carddav_path_is_forwarded_unchanged(self, client, mock_upstream, path):
+        mock_upstream.add(responses.GET, re.compile(r".*"), body=b"ok")
+        client.get(path)
+        assert (
+            mock_upstream.calls[0].request.url == f"https://upstream.example.com{path}"
+        )
+
+    def test_chunked_request_is_sent_with_content_length_only(
+        self, client, mock_upstream
+    ):
+        path = "/remote.php/dav/addressbooks/users/alice/work/a.vcf"
+        mock_upstream.add(responses.PUT, f"https://upstream.example.com{path}")
+        client.put(
+            path,
+            data=b"hello",
+            content_type="text/vcard",
+            headers={"Transfer-Encoding": "chunked", "Connection": "keep-alive, TE"},
+            environ_overrides={"wsgi.input_terminated": True},  # as gunicorn does
+        )
+        sent = mock_upstream.calls[0].request.headers
+        assert "Transfer-Encoding" not in sent
+        assert sent.get("Connection") != "keep-alive, TE"
+        assert sent["Content-Length"] == "5"

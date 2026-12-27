@@ -22,6 +22,10 @@ separate domain name, e.g. nextcloud-dav.yourdomain.com, using a reverse proxy s
 
 ![proxy setup](img/CardDAV-Proxy.png)
 
+The proxy only forwards the paths that are needed for CardDAV: `/.well-known/carddav`, `/remote.php/dav/`, and everything
+below `/remote.php/dav/addressbooks/` and `/remote.php/dav/principals/`. Everything else, such as the Nextcloud web
+interface, files and calendars, returns a 404 error.
+
 A docker image for CardDAV-Proxy is available on Docker Hub: https://hub.docker.com/r/vojeroen/carddav-proxy. The
 container listens on port 8000:
 
