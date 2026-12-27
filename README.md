@@ -57,9 +57,29 @@ server {
 
     location / {
         proxy_pass http://carddav-proxy:8000/;
+        proxy_set_header X-Forwarded-For $remote_addr;
     }
 }
 ```
+
+### Client IP addresses
+
+Nextcloud slows down and eventually blocks IP addresses with too many failed logins. By default, it sees all users of
+the proxy as a single IP address, so anyone could lock out all of them. To prevent this, configure both of these:
+
+* **nginx:** keep the `proxy_set_header X-Forwarded-For $remote_addr;` line from the example. It replaces any value sent
+  by the client, which could otherwise be used to evade the blocking. Do not use `$proxy_add_x_forwarded_for` here, and
+  do not make port 8000 reachable without going through nginx.
+* **Nextcloud:** add the IP address from which CardDAV-Proxy connects to Nextcloud to
+  [`trusted_proxies`](https://docs.nextcloud.com/server/latest/admin_manual/configuration_server/reverse_proxy_configuration.html).
+  If you already have trusted proxies, use the next free number instead of `0`:
+
+  ```bash
+  php occ config:system:set trusted_proxies 0 --value="<IP address of CardDAV-Proxy>"
+  ```
+
+If Nextcloud has its own reverse proxy in front of it, that one must also be trusted, and it must add to the
+`X-Forwarded-For` header for requests from CardDAV-Proxy instead of replacing it.
 
 ## macOS account configuration
 
