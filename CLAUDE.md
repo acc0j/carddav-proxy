@@ -21,8 +21,8 @@ The address book filtering works by parsing the XML PROPFIND response with lxml,
 ## Build & Run
 
 ```bash
-# Build and push Docker image
-./build.macos.sh
+# Build and push Docker image (amd64 + arm64)
+./build.sh
 
 # Run locally (requires env vars)
 UPSTREAM_SERVER=https://nextcloud.example.com THIS_SERVER=https://proxy.example.com \
