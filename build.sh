@@ -14,6 +14,11 @@ BUILDER="multiarch"
 docker buildx inspect "${BUILDER}" >/dev/null 2>&1 ||
     docker buildx create --name="${BUILDER}" --driver=docker-container
 
+# Runs the tests inside the image on both platforms, without reusing earlier results.
+# A failure stops the script before anything is pushed.
+docker buildx build --builder="${BUILDER}" --pull --target=test --no-cache-filter=test \
+    --output=type=cacheonly --platform=linux/amd64,linux/arm64 .
+
 # Pushes all tags, each containing both builds, and only if both succeed.
 docker buildx build --builder="${BUILDER}" --pull --push \
     --platform=linux/amd64,linux/arm64 \

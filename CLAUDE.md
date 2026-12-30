@@ -21,7 +21,7 @@ The address book filtering works by parsing the XML PROPFIND response with lxml,
 ## Build & Run
 
 ```bash
-# Build and push Docker image (amd64 + arm64)
+# Run the tests, then build and push Docker image (amd64 + arm64)
 ./build.sh
 
 # Run locally (requires env vars)
