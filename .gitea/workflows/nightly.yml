@@ -1,0 +1,20 @@
+name: nightly
+on:
+  schedule:
+    # UTC. base-python starts at 01:00 on the same runner, which runs one job
+    # at a time, so this waits for it.
+    - cron: "5 1 * * *"
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: sparta
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Docker Hub login
+        env:
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+        run: echo "$DOCKERHUB_TOKEN" | docker login -u vojeroen --password-stdin
+      - run: bash build.sh
+      - name: Trim build cache
+        if: always()
+        run: docker buildx prune --builder multiarch --force --max-used-space 5gb
