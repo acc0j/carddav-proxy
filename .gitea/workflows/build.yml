@@ -1,5 +1,7 @@
-name: nightly
+name: build
 on:
+  push:
+    branches: [main]
   schedule:
     # UTC. base-python starts at 01:00 on the same runner, which runs one job
     # at a time, so this waits for it.
