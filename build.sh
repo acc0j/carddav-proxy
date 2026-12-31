@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-REGISTRY="registry.acacia0.com"
+REGISTRY="git.acacia0.com/acacia0"
 REPOSITORY="carddav-proxy"
 TAG="4"
 

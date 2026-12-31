@@ -14,6 +14,10 @@ jobs:
         env:
           DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
         run: echo "$DOCKERHUB_TOKEN" | docker login -u vojeroen --password-stdin
+      - name: Gitea registry login
+        env:
+          REGISTRY_TOKEN: ${{ secrets.REGISTRY_TOKEN }}
+        run: echo "$REGISTRY_TOKEN" | docker login git.acacia0.com -u acacia0-publisher --password-stdin
       - run: bash build.sh
       - name: Trim build cache
         if: always()

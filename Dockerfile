@@ -1,4 +1,4 @@
-FROM registry.acacia0.com/base-python:2.0-3.14 AS app
+FROM git.acacia0.com/acacia0/base-python:2.0-3.14 AS app
 LABEL authors="jeroen@acacia0.com"
 
 USER root
